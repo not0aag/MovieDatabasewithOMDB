@@ -1,30 +1,22 @@
-# Use the latest Ubuntu image as the base for the build stage
-FROM ubuntu:latest AS build
+# syntax=docker/dockerfile:1
 
-# Update the package lists and install necessary tools
-RUN apt-get update && \
-    apt-get install -y openjdk-17-jdk maven
+FROM maven:3.9.9-eclipse-temurin-17 AS build
+WORKDIR /workspace
+COPY mvnw pom.xml ./
+COPY .mvn .mvn
+RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
+COPY src src
+RUN ./mvnw -B -DskipTests package
 
-# Set the working directory in the container
+FROM eclipse-temurin:17-jre-alpine
+RUN addgroup -S moviedb && adduser -S -G moviedb moviedb \
+    && mkdir -p /app/data \
+    && chown -R moviedb:moviedb /app
 WORKDIR /app
-
-# Copy the project files into the container
-COPY . .
-
-# Build the project using Maven
-RUN mvn clean package
-
-# Use a lightweight OpenJDK 17 image for the final stage
-FROM openjdk:17-jdk-slim
-
-# Expose the port the application runs on
+COPY --from=build /workspace/target/movie-database-1.0.0.jar /app/app.jar
+USER moviedb
+ENV PORT=8080
 EXPOSE 8080
-
-# Set the working directory in the final image
-WORKDIR /app
-
-# Copy the built JAR file from the build stage to the final image
-COPY --from=build /app/target/myGit-0.0.1-SNAPSHOT.jar app.jar
-
-# Set the entry point to run the JAR file
-ENTRYPOINT ["java", "-jar", "app.jar"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:8080/actuator/health | grep -q UP || exit 1
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
