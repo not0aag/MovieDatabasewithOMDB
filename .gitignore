@@ -4,6 +4,14 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### Runtime data and secrets ###
+data/
+.env
+.env.local
+*.db
+*.mv.db
+*.trace.db
+
 ### STS ###
 .apt_generated
 .classpath

@@ -1,0 +1,49 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      OMDB_API_KEY: ${OMDB_API_KEY:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      SPRING_DATASOURCE_URL: jdbc:h2:file:/app/data/moviedb;DB_CLOSE_ON_EXIT=FALSE
+    volumes:
+      - moviedb-data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: moviedb
+      POSTGRES_USER: moviedb
+      POSTGRES_PASSWORD: moviedb
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  app-postgres:
+    build: .
+    profiles: ["postgres"]
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      OMDB_API_KEY: ${OMDB_API_KEY:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/moviedb
+      SPRING_DATASOURCE_USERNAME: moviedb
+      SPRING_DATASOURCE_PASSWORD: moviedb
+      SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+    depends_on:
+      - postgres
+
+volumes:
+  moviedb-data:
+  postgres-data:
